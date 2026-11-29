@@ -1,10 +1,11 @@
+
 const BASE = "https://missionjeet.site";
 
 module.exports = async (req, res) => {
   // CORS
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept");
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();
@@ -27,18 +28,16 @@ module.exports = async (req, res) => {
     let body;
 
     switch (action) {
-
-      // Batches
-      case "batches":
+      case "batches": {
         url = `${BASE}/batches.json`;
         break;
+      }
 
-      // Course Overview
       case "overview": {
         if (!course_id) {
           return res.status(400).json({
             success: false,
-            message: "course_id required"
+            message: "course_id is required"
           });
         }
 
@@ -51,12 +50,11 @@ module.exports = async (req, res) => {
         break;
       }
 
-      // Course Content
       case "content": {
         if (!course_id || !tab_id) {
           return res.status(400).json({
             success: false,
-            message: "course_id and tab_id required"
+            message: "course_id and tab_id are required"
           });
         }
 
@@ -72,12 +70,11 @@ module.exports = async (req, res) => {
         break;
       }
 
-      // Video / PDF
       case "media": {
         if (!course_id || !content_id) {
           return res.status(400).json({
             success: false,
-            message: "course_id and content_id required"
+            message: "course_id and content_id are required"
           });
         }
 
@@ -90,12 +87,11 @@ module.exports = async (req, res) => {
         break;
       }
 
-      // Test Instructions
       case "test_instructions": {
         if (!test_id) {
           return res.status(400).json({
             success: false,
-            message: "test_id required"
+            message: "test_id is required"
           });
         }
 
@@ -116,12 +112,11 @@ module.exports = async (req, res) => {
         break;
       }
 
-      // Test Questions / Data
       case "test_data": {
         if (!test_id) {
           return res.status(400).json({
             success: false,
-            message: "test_id required"
+            message: "test_id is required"
           });
         }
 
@@ -142,31 +137,30 @@ module.exports = async (req, res) => {
         break;
       }
 
-      // Submit Test
       case "test_submit": {
         if (req.method !== "POST") {
           return res.status(405).json({
             success: false,
-            message: "Send POST request for test_submit"
+            message: "Use POST method for test_submit"
           });
         }
 
         url = `${BASE}/api.php?action=test_submit`;
         method = "POST";
 
-        body = typeof req.body === "string"
-          ? req.body
-          : JSON.stringify(req.body || {});
+        body =
+          typeof req.body === "string"
+            ? req.body
+            : JSON.stringify(req.body || {});
 
         break;
       }
 
-      // Test Result
       case "test_result": {
         if (!test_id) {
           return res.status(400).json({
             success: false,
-            message: "test_id required"
+            message: "test_id is required"
           });
         }
 
@@ -179,11 +173,47 @@ module.exports = async (req, res) => {
         break;
       }
 
-      default:
+      // NEW: Test Solution API
+      case "test_solution": {
+        if (!test_id) {
+          return res.status(400).json({
+            success: false,
+            message: "test_id is required"
+          });
+        }
+
+        const params = new URLSearchParams({
+          action: "test_solution",
+          test_id
+        });
+
+        url = `${BASE}/api.php?${params}`;
+        break;
+      }
+
+      case "live": {
+        if (!q.batchid) {
+          return res.status(400).json({
+            success: false,
+            message: "batchid is required"
+          });
+        }
+
+        const params = new URLSearchParams({
+          batchid: String(q.batchid)
+        });
+
+        url =
+          `http://platform.studyparcham.in/api/missionjeet/live?${params}`;
+
+        break;
+      }
+
+      default: {
         return res.status(400).json({
           success: false,
           message: "Invalid action",
-          available: [
+          available_actions: [
             "batches",
             "overview",
             "content",
@@ -191,14 +221,16 @@ module.exports = async (req, res) => {
             "test_instructions",
             "test_data",
             "test_submit",
-            "test_result"
+            "test_result",
+            "test_solution",
+            "live"
           ]
         });
+      }
     }
 
-    // Upstream request
     const headers = {
-      "Accept": "*/*",
+      Accept: "*/*",
       "User-Agent": "Mozilla/5.0"
     };
 
@@ -213,7 +245,6 @@ module.exports = async (req, res) => {
       redirect: "follow"
     });
 
-    // Forward status and content type
     res.status(response.status);
 
     const contentType = response.headers.get("content-type");
@@ -224,14 +255,11 @@ module.exports = async (req, res) => {
 
     res.setHeader("Cache-Control", "no-store");
 
-    // Forward response body
     const data = Buffer.from(await response.arrayBuffer());
 
     return res.send(data);
 
   } catch (error) {
-    console.error("Proxy Error:", error);
-
     return res.status(500).json({
       success: false,
       message: "Proxy request failed",
