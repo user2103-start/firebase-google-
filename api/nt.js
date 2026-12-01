@@ -2,7 +2,7 @@ export const config = { maxDuration: 30 };
 
 const H = 'https://nt.studybeepro.site';
 const W = 'https://fk.khatikgaurav38.workers.dev/api/nt';
-const L = 'https://selectionway.studybeepro.site/livex.php';
+const L = 'https://nt.studybeepro.site/livex.php';
 
 const ROUTES = {
   batches: () => `${H}/batches.json`,
