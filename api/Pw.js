@@ -1,159 +1,163 @@
+const BASE = "https://apipw.cc.cd";
+const BATCH_URL = "https://rarestudy.github.io/rarestudy/batches.json";
+const VIDEO_HOST = "https://1.lrnt5.workers.dev";
 
-const BASE = "https://omegax.in.net";
+module.exports = async (req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
-const ROUTES = {
-  batches: "/api/pw/get-Batches.json",
-  details: "/api/pw/v3/batches/{batch_id}/details",
-  subjects: "/pw/subjects",
-  chapters: "/pw/topics",
-  notes: "/api/pw/v2/batches/{batch_id}/subject/{subject_id}/contents",
-  lectures: "/api/pw/batch-service/v3/batch-subject-schedules/{batch_id}/subject/{subject_id}/contents",
-  live: "/api/pw/v2/batches/{batch_id}/todays-schedule",
-  lectureDetails: "/api/pw/get-lecture-details"
-};
-
-const ALLOWED_PARAMS = {
-  batches: ["page", "limit", "search", "filter"],
-  details: [],
-  subjects: ["batch_id", "name", "_rsc"],
-  chapters: [
-    "batch_id", "subject_id",
-    "subject_slug", "title", "_rsc"
-  ],
-  notes: ["tag", "contentType", "page", "limit"],
-  lectures: ["skip", "limit", "contentType", "tagId"],
-  live: ["batchId"],
-  lectureDetails: [
-    "batch_id", "subject_id", "Id", "topic_id"
-  ]
-};
-
-function getParam(query, ...names) {
-  for (const name of names) {
-    const value = query[name];
-    if (value !== undefined) {
-      return Array.isArray(value) ? value[0] : value;
-    }
-  }
-  return undefined;
-}
-
-function buildPath(action, query) {
-  let path = ROUTES[action];
-
-  if (action === "details") {
-    const batchId = getParam(query, "batch_id", "batchId");
-    if (!batchId) throw new Error("batch_id is required");
-    path = path.replace("{batch_id}", encodeURIComponent(batchId));
+  if (req.method === "OPTIONS") {
+    return res.status(204).end();
   }
 
-  if (action === "notes" || action === "lectures") {
-    const batchId = getParam(query, "batch_id", "batchId");
-    const subjectId = getParam(query, "subject_id", "subjectId");
-
-    if (!batchId || !subjectId) {
-      throw new Error("batch_id and subject_id are required");
-    }
-
-    path = path
-      .replace("{batch_id}", encodeURIComponent(batchId))
-      .replace("{subject_id}", encodeURIComponent(subjectId));
-  }
-
-  if (action === "live") {
-    const batchId = getParam(query, "batch_id", "batchId");
-    if (!batchId) throw new Error("batch_id is required");
-    path = path.replace("{batch_id}", encodeURIComponent(batchId));
-  }
-
-  return path;
-}
-
-export default async function handler(req, res) {
   if (req.method !== "GET") {
     return res.status(405).json({
       success: false,
-      error: "GET method only"
+      message: "GET only"
     });
   }
 
-  // Protect the proxy from public use.
-  const proxyKey = process.env.PROXY_KEY;
-  if (!proxyKey || req.headers["x-proxy-key"] !== proxyKey) {
-    return res.status(401).json({
-      success: false,
-      error: "Unauthorized"
-    });
-  }
+  const {
+    action,
+    batchId,
+    subjectId,
+    scheduleId,
+    subjectSlug,
+    page = "1",
+    contentType = "videos",
+    tag = ""
+  } = req.query;
 
-  const sid = process.env.OMX_SID;
-  const deviceId = process.env.DEVICE_ID;
+  // Required IDs
+  const batch = batchId;
+  const subject = subjectId;
+  const schedule = scheduleId;
 
-  if (!sid || !deviceId) {
-    return res.status(500).json({
-      success: false,
-      error: "OMX_SID or DEVICE_ID is missing"
-    });
-  }
+  let url;
 
-  const action = String(
-    getParam(req.query, "action", "type") || ""
-  ).toLowerCase();
+  switch (action) {
+    case "batch":
+      url = BATCH_URL;
+      break;
 
-  if (!ROUTES[action]) {
-    return res.status(400).json({
-      success: false,
-      error: "Unknown API endpoint",
-      available: Object.keys(ROUTES)
-    });
+    case "details":
+      if (!batch) {
+        return res.status(400).json({
+          error: "batchId required"
+        });
+      }
+
+      url = `${BASE}/v3/batches/${batch}/details`;
+      break;
+
+    case "subject":
+      if (!batch || !subjectSlug) {
+        return res.status(400).json({
+          error: "batchId and subjectSlug required"
+        });
+      }
+
+      url =
+        `${BASE}/v2/batches/${batch}` +
+        `/subject/${subjectSlug}/topics` +
+        `?page=${encodeURIComponent(page)}`;
+      break;
+
+    case "topic":
+      if (!batch || !subjectSlug) {
+        return res.status(400).json({
+          error: "batchId and subjectSlug required"
+        });
+      }
+
+      url =
+        `${BASE}/v2/batches/${batch}` +
+        `/subject/${subjectSlug}/contents` +
+        `?page=${encodeURIComponent(page)}` +
+        `&contentType=${encodeURIComponent(contentType)}` +
+        `&tag=${encodeURIComponent(tag)}`;
+      break;
+
+    case "video-details":
+      if (!batch || !subject || !schedule) {
+        return res.status(400).json({
+          error: "batchId, subjectId and scheduleId required"
+        });
+      }
+
+      url =
+        `${BASE}/v1/batches/${batch}` +
+        `/subject/${subject}` +
+        `/schedule/${schedule}/schedule-details`;
+      break;
+
+    case "slides":
+      if (!batch || !subject || !schedule) {
+        return res.status(400).json({
+          error: "batchId, subjectId and scheduleId required"
+        });
+      }
+
+      url =
+        `${BASE}/v1/batches/${batch}` +
+        `/subject/${subject}` +
+        `/schedule/${schedule}/slides`;
+      break;
+
+    case "video":
+      if (!batch || !subject || !schedule) {
+        return res.status(400).json({
+          error: "batchId, subjectId and scheduleId required"
+        });
+      }
+
+      url =
+        `${VIDEO_HOST}/master.m3u8` +
+        `?b=${encodeURIComponent(batch)}` +
+        `&s=${encodeURIComponent(subject)}` +
+        `&l=${encodeURIComponent(schedule)}`;
+      break;
+
+    default:
+      return res.status(400).json({
+        error: "Invalid action",
+        actions: [
+          "batch",
+          "details",
+          "subject",
+          "topic",
+          "video-details",
+          "slides",
+          "video"
+        ]
+      });
   }
 
   try {
-    const path = buildPath(action, req.query);
-    const url = new URL(path, BASE);
-
-    // Forward only approved parameters.
-    for (const key of ALLOWED_PARAMS[action]) {
-      const value = getParam(req.query, key);
-      if (value !== undefined) {
-        url.searchParams.set(key, String(value));
-      }
-    }
-
-    // For the live endpoint, batchId is part of its query.
-    if (action === "live") {
-      const batchId = getParam(req.query, "batch_id", "batchId");
-      url.searchParams.set("batchId", String(batchId));
-    }
-
-    const response = await fetch(url.toString(), {
-      method: "GET",
+    const response = await fetch(url, {
       headers: {
-        "Accept": "application/json, text/plain, */*",
-        "User-Agent":
-          "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/151.0.0.0 Mobile Safari/537.36",
-        "Origin": BASE,
-        "Referer": BASE + "/",
-        "Cookie": `OMX_SID=${sid}`,
-        "deviceId": deviceId
+        Accept: "application/json, */*",
+        "User-Agent": "Mozilla/5.0"
       }
     });
 
-    const body = await response.text();
+    const data = await response.text();
 
     res.setHeader(
       "Content-Type",
       response.headers.get("content-type") ||
         "application/json"
     );
-    res.setHeader("Cache-Control", "no-store");
 
-    return res.status(response.status).send(body);
+    res.setHeader("Cache-Control", "public, max-age=60");
+
+    return res.status(response.status).send(data);
 
   } catch (error) {
-    return res.status(400).json({
+    return res.status(502).json({
       success: false,
       error: error.message
     });
   }
-}
+};
