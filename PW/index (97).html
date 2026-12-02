@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Padhai Hub – JEE & NEET batches</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Hind:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#14182b;--mute:#636a85;--line:#e3e6f0;--brand:#3b3fd8;--brand-ink:#fff;--hi:#ffc928;--hi-ink:#14182b}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1020;--card:#171a30;--ink:#eef0ff;--mute:#9aa1c4;--line:#262a48;--brand:#7c80ff;--brand-ink:#0e1020}}
+*{box-sizing:border-box}
+html{scroll-padding-top:70px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Hind,system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom,0)}
+h1,h2,h3{font-family:'Bricolage Grotesque',Hind,sans-serif;line-height:1.15;margin:0}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0)}
+.bar{max-width:1100px;margin:auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+.logo{font:800 22px 'Bricolage Grotesque';letter-spacing:-.5px}
+.logo i{font-style:normal;background:var(--hi);color:var(--hi-ink);padding:0 6px;border-radius:6px;margin-right:2px}
+.back{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 12px;cursor:pointer}
+main{max-width:1100px;margin:auto;padding:20px 16px 60px}
+.hero{padding:18px 0 8px}
+.hero h1{font-size:clamp(28px,6vw,46px);max-width:16ch}
+.hero p{color:var(--mute);margin:8px 0 0}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 16px;cursor:pointer;font-weight:500}
+.chip[aria-pressed=true]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.search{flex:1 1 220px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 16px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;cursor:pointer}
+.card:hover{border-color:var(--brand)}
+.card .im{aspect-ratio:16/9;background:linear-gradient(135deg,var(--brand),var(--hi));object-fit:cover;width:100%;display:block}
+.card .tx{padding:12px 14px 14px}
+.card h3{font-size:17px}
+.sub{color:var(--mute);font-size:14px;margin-top:4px}
+.list{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
+.row:hover{border-color:var(--brand)}
+.row .th{width:112px;aspect-ratio:16/9;border-radius:8px;object-fit:cover;background:var(--line);flex:none}
+.row .dot{width:40px;height:40px;border-radius:10px;background:var(--hi);color:var(--hi-ink);display:grid;place-items:center;font:800 18px 'Bricolage Grotesque';flex:none}
+.row b{font-weight:600}
+h2{font-size:26px;margin:6px 0 14px}
+.tabs{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap}
+.more{display:block;margin:20px auto;background:var(--brand);color:var(--brand-ink);border:0;border-radius:10px;padding:10px 22px;cursor:pointer;font-weight:600}
+.msg{padding:40px 16px;text-align:center;color:var(--mute)}
+.err{border:1px solid #e5484d;border-radius:12px;padding:16px;color:#e5484d;background:var(--card)}
+.skel{height:84px;border-radius:12px;background:linear-gradient(90deg,var(--line),var(--card),var(--line));background-size:200% 100%;animation:sk 1.2s linear infinite}
+@keyframes sk{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.skel{animation:none}}
+.player{background:#000;border-radius:14px;overflow:hidden;aspect-ratio:16/9}
+.player video{width:100%;height:100%;display:block}
+.slides{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.slides img{width:100%;border-radius:10px;border:1px solid var(--line)}
+.att{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:8px}
+details{margin-top:10px;font-size:13px}pre{white-space:pre-wrap;word-break:break-all;max-height:200px;overflow:auto}
+</style>
+</head>
+<body>
+<header><div class="bar"><button class="back" id="back" hidden aria-label="Wapas">←</button><a class="logo" href="#"><i>P</i>adhai Hub</a></div></header>
+<main id="app"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
+<script>
+const API="https://vibe-proxie.egomale82.workers.dev";
+const q=o=>Object.entries(o).map(([k,v])=>k+"="+encodeURIComponent(v)).join("&");
+const url=(action,p={})=>`${API}/?${q({action,...p})}`;
+const $=s=>document.querySelector(s), app=$("#app");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const cache=new Map();
+async function get(u){
+  if(cache.has(u))return cache.get(u);
+  const r=await fetch(u);let d;
+  try{d=await r.json()}catch{throw {message:"Server ne JSON nahi diya (status "+r.status+")"}}
+  if(d&&d.success===false)throw {message:d.message||"API error",raw:d};
+  cache.set(u,d);return d;
+}
+/* ---- tolerant parsing: structure alag ho sakta hai, isliye keys guess karte hain ---- */
+const first=(o,ks)=>{for(const k of ks){if(o&&o[k]!=null&&o[k]!=="")return o[k]}};
+function list(d,hint=[]){
+  if(Array.isArray(d))return d;
+  if(!d||typeof d!=="object")return [];
+  for(const k of [...hint,"data","batches","subjects","chapters","topics","videos","items","results","slides","attachments","list"]){
+    const v=d[k];if(Array.isArray(v))return v;
+    if(v&&typeof v==="object"){const r=list(v,hint);if(r.length)return r}
+  }
+  return [];
+}
+const toSrc=v=>{
+  if(!v)return"";if(typeof v==="string")return v;
+  if(v.baseUrl&&v.key)return v.baseUrl.replace(/\/$/,"")+"/"+v.key.replace(/^\//,"");
+  return first(v,["url","src","image","link"])||"";
+};
+const img=o=>toSrc(first(o,["previewImage","image","thumbnail","banner","icon"])||o?.videoDetails?.image||o?.videoDetails?.thumbnail);
+const title=o=>first(o,["name","title","topic","subject","chapterName","slug"])||"Untitled";
+const idOf=o=>first(o,["_id","id","batchId","slug"]);
+/* ---- ui helpers ---- */
+const skel=()=>app.innerHTML='<div class="list">'+'<div class="skel"></div>'.repeat(5)+'</div>';
+function fail(e,retry){
+  app.innerHTML=`<div class="err"><b>Load nahi hua:</b> ${esc(e.message||e)}<br><button class="chip" id="retry" style="margin-top:10px">Phir try karo</button>${e.raw?`<details><summary>Raw response</summary><pre>${esc(JSON.stringify(e.raw,null,1))}</pre></details>`:""}</div>`;
+  $("#retry").onclick=retry;
+}
+const S={batchId:"",subjects:[]};
+const go=h=>location.hash=h;
+const enc=encodeURIComponent;
+/* ---- screens ---- */
+async function home(){
+  skel();
+  try{
+    const items=list(await get(url("batches")));
+    let cls="all",exam="all",term="";
+    app.innerHTML=`<section class="hero"><h1>Class 9–12, JEE aur NEET. Ek jagah.</h1><p>Batch chuno, lecture dekho, notes download karo.</p></section>
+    <div class="tools" id="ch"></div><div class="tools"><input class="search" id="se" placeholder="Batch search karo" aria-label="Search"></div><div class="grid" id="g"></div>`;
+    const C=[["all","Sab"],["9","Class 9"],["10","Class 10"],["11","Class 11"],["12","Class 12"],["jee","JEE"],["neet","NEET"]];
+    const draw=()=>{
+      $("#ch").innerHTML=C.map(([k,l])=>`<button class="chip" data-k="${k}" aria-pressed="${k===cls||k===exam}">${l}</button>`).join("");
+      $("#ch").querySelectorAll("button").forEach(b=>b.onclick=()=>{const k=b.dataset.k;
+        if(k==="all"){cls=exam="all"}else if(k==="jee"||k==="neet"){exam=exam===k?"all":k}else{cls=cls===k?"all":k}draw()});
+      const f=items.filter(x=>{const t=JSON.stringify(x).toLowerCase(),n=title(x).toLowerCase();
+        return(cls==="all"||new RegExp("(class|\\b)\\s*"+cls+"(th)?\\b").test(t))&&(exam==="all"||t.includes(exam))&&(!term||n.includes(term))});
+      $("#g").innerHTML=f.length?f.map(x=>`<a class="card" href="#/b/${enc(idOf(x))}"><img class="im" loading="lazy" alt="" src="${esc(img(x))}" onerror="this.removeAttribute('src')"><div class="tx"><h3>${esc(title(x))}</h3><div class="sub">${esc(first(x,["class","exam","language","startDate"])||"")}</div></div></a>`).join(""):'<div class="msg">Koi batch nahi mila.</div>';
+    };
+    $("#se").oninput=e=>{term=e.target.value.trim().toLowerCase();draw()};
+    draw();
+  }catch(e){fail(e,home)}
+}
+async function batch(id){
+  skel();S.batchId=id;
+  try{
+    const d=await get(url("details",{batchId:id}));
+    const subs=S.subjects=list(d,["subjects"]);
+    const info=d?.data&&!Array.isArray(d.data)?d.data:d;
+    app.innerHTML=`<h2>${esc(title(info)==="Untitled"?"Batch":title(info))}</h2><div class="sub" style="margin:-8px 0 16px">Subject chuno</div>
+    <div class="list">${subs.map(s=>`<a class="row" href="#/b/${enc(id)}/s/${enc(first(s,["slug","subjectSlug"])||idOf(s))}"><span class="dot">${esc(title(s)[0])}</span><b>${esc(title(s))}</b></a>`).join("")||'<div class="msg">Subjects nahi mile.</div>'}</div>`;
+  }catch(e){fail(e,()=>batch(id))}
+}
+async function pager(render,fetchPage,box){
+  let page=1,all=[];
+  const load=async()=>{
+    const d=await get(fetchPage(page));const it=list(d);
+    all=all.concat(it);render(all);
+    $(".more")?.remove();
+    if(it.length)box.insertAdjacentHTML("afterend",'<button class="more">Aur dikhao</button>'),$(".more").onclick=()=>{page++;load().catch(e=>fail(e,()=>load()))};
+  };
+  await load();
+}
+async function subject(id,slug){
+  skel();
+  try{
+    app.innerHTML=`<h2>Chapters</h2><div class="list" id="l"></div>`;
+    await pager(a=>{$("#l").innerHTML=a.map(c=>{const tag=first(c,["tag","slug","_id","id"]);
+      return `<a class="row" href="#/b/${enc(id)}/s/${enc(slug)}/c/${enc(tag)}"><span class="dot">${esc(title(c)[0])}</span><div><b>${esc(title(c))}</b><div class="sub">${esc(first(c,["lectureCount","videos","totalLectures"])?first(c,["lectureCount","videos","totalLectures"])+" lectures":"")}</div></div></a>`}).join("")||'<div class="msg">Chapters nahi mile.</div>'},
+      p=>url("subject",{batchId:id,subjectSlug:slug,page:p}),$("#l"));
+  }catch(e){fail(e,()=>subject(id,slug))}
+}
+async function chapter(id,slug,tag,type="videos"){
+  app.innerHTML=`<h2>Lectures</h2><div class="tabs">${["videos","notes","dpp"].map(t=>`<button class="chip" aria-pressed="${t===type}" data-t="${t}">${{videos:"Videos",notes:"Notes",dpp:"DPP"}[t]}</button>`).join("")}</div><div class="list" id="l"><div class="skel"></div></div>`;
+  app.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>chapter(id,slug,tag,b.dataset.t));
+  try{
+    await pager(a=>{$("#l").innerHTML=a.map(v=>{
+      const sid=first(v,["batchSubjectId","subjectId"])||S.subjects.find(s=>(s.slug||s.subjectSlug)===slug)?._id||"";
+      const sch=first(v,["scheduleId","_id","id"]);
+      const href=`#/v/${enc(id)}/${enc(sid)}/${enc(sch)}`;
+      const t=img(v);
+      return `<a class="row" href="${href}">${t?`<img class="th" loading="lazy" alt="" src="${esc(t)}">`:'<span class="dot">▶</span>'}<div><b>${esc(title(v))}</b><div class="sub">${esc(first(v,["teacher","date","duration","startTime"])||"")}</div></div></a>`}).join("")||'<div class="msg">Is tab mein kuch nahi mila.</div>'},
+      p=>url("topic",{batchId:id,subjectSlug:slug,contentType:type,tag,page:p}),$("#l"));
+  }catch(e){fail(e,()=>chapter(id,slug,tag,type))}
+}
+let hls;
+async function video(b,s,sc){
+  const src=url("video",{batchId:b,subjectId:s,scheduleId:sc});
+  app.innerHTML=`<div class="player"><video id="v" controls playsinline></video></div>
+  <div class="tabs" style="margin-top:16px"><button class="chip" aria-pressed="true" data-p="sl">Slides</button><button class="chip" aria-pressed="false" data-p="at">Notes / PDF</button></div><div id="pn"><div class="skel"></div></div>`;
+  const v=$("#v");
+  if(hls){hls.destroy();hls=null}
+  if(v.canPlayType("application/vnd.apple.mpegurl"))v.src=src;
+  else if(window.Hls&&Hls.isSupported()){hls=new Hls();hls.loadSource(src);hls.attachMedia(v);
+    hls.on(Hls.Events.ERROR,(_,e)=>{if(e.fatal)$("#pn").insertAdjacentHTML("beforebegin",'<div class="err">Video load nahi hua. Dobara try karo.</div>')})}
+  const join=o=>o&&o.baseUrl&&o.key?o.baseUrl.replace(/\/?$/,"/")+o.key.replace(/^\//,""):"";
+  const walk=(n,out=[])=>{
+    if(!n||typeof n!=="object"){if(typeof n==="string"&&/^https?:.*\.(png|jpe?g|webp|gif)(\?|$)/i.test(n))out.push({url:n});return out}
+    if(Array.isArray(n)){n.forEach(x=>walk(x,out));return out}
+    const u=join(n);if(u){out.push({url:u,name:n.name});return out}
+    Object.values(n).forEach(x=>walk(x,out));return out};
+  const uniq=a=>[...new Map(a.map(x=>[x.url,x])).values()];
+  const files=d=>{
+    const hw=[...(d?.data?.homeworkIds||[]),...(d?.data?.dpp?.homeworkIds||[])];
+    return uniq(hw.flatMap(h=>(h.attachmentIds||[]).map(f=>({url:join(f),name:f.name||h.topic,tag:h.note||"File"}))).filter(f=>f.url))};
+  const P={sl:["slides",d=>{const a=uniq(walk(d.data??d));
+      return a.length?`<div class="slides">${a.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener"><img loading="lazy" alt="${esc(x.name||"Slide")}" src="${esc(x.url)}"></a>`).join("")}</div>`:'<div class="msg">Is lecture ke slides nahi hain.</div>'}],
+    at:["attachments",d=>{const a=files(d);
+      return a.length?a.map(x=>`<div class="att">📄<div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="sub">${esc(x.tag)}</div></div><a class="chip" href="${esc(x.url)}" target="_blank" rel="noopener">Open</a><a class="chip" href="${esc(x.url)}" download>Download</a></div>`).join(""):'<div class="msg">Koi attachment nahi.</div>'}]};
+  const show=async k=>{
+    document.querySelectorAll("[data-p]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.p===k));
+    $("#pn").innerHTML='<div class="skel"></div>';
+    try{$("#pn").innerHTML=P[k][1](await get(url(P[k][0],{batchId:b,subjectId:s,scheduleId:sc})))}
+    catch(e){$("#pn").innerHTML=`<div class="err">${esc(e.message)}</div>`}
+  };
+  document.querySelectorAll("[data-p]").forEach(x=>x.onclick=()=>show(x.dataset.p));
+  show("sl");
+}
+/* ---- router ---- */
+function route(){
+  if(hls&&!location.hash.startsWith("#/v/")){hls.destroy();hls=null}
+  const p=location.hash.replace(/^#\/?/,"").split("/").map(decodeURIComponent);
+  $("#back").hidden=!p[0];
+  window.scrollTo(0,0);
+  if(p[0]==="b"&&p[2]==="s"&&p[4]==="c")chapter(p[1],p[3],p[5]);
+  else if(p[0]==="b"&&p[2]==="s")subject(p[1],p[3]);
+  else if(p[0]==="b")batch(p[1]);
+  else if(p[0]==="v")video(p[1],p[2],p[3]);
+  else home();
+}
+$("#back").onclick=()=>history.back();
+addEventListener("hashchange",route);route();
+</script>
+</body>
+</html>
