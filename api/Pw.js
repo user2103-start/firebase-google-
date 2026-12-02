@@ -1,112 +1,88 @@
 
 const BASE = "https://omegax.in.net";
 
-const BATCH = "698ad3519549b300a5e1cc6a";
-const SUBJECT = "69b5698ee506a608ee297ed1";
-const TAG = "69b571ed5582e24e8c2c3361";
-
-const ALLOWED = {
+const ROUTES = {
   batches: "/api/pw/get-Batches.json",
-  details: `/api/pw/v3/batches/${BATCH}/details`,
+  details: "/api/pw/v3/batches/{batch_id}/details",
   subjects: "/pw/subjects",
   chapters: "/pw/topics",
-  notes: `/api/pw/v2/batches/${BATCH}/subject/${SUBJECT}/contents`,
-  lectures: `/api/pw/batch-service/v3/batch-subject-schedules/${BATCH}/subject/${SUBJECT}/contents`,
-  live: `/api/pw/v2/batches/${BATCH}/todays-schedule`,
-  video: "/api/pw/get-video-url",
+  notes: "/api/pw/v2/batches/{batch_id}/subject/{subject_id}/contents",
+  lectures: "/api/pw/batch-service/v3/batch-subject-schedules/{batch_id}/subject/{subject_id}/contents",
+  live: "/api/pw/v2/batches/{batch_id}/todays-schedule",
   lectureDetails: "/api/pw/get-lecture-details"
 };
 
-const DEFAULTS = {
-  batches: {
-    page: "1",
-    limit: "10",
-    search: "",
-    filter: "all"
-  },
-  subjects: {
-    batch_id: BATCH,
-    name: "Arjuna JEE 2027",
-    _rsc: "BnNdFpyEz9DSnwGc"
-  },
-  chapters: {
-    batch_id: BATCH,
-    subject_id: SUBJECT,
-    subject_slug: "physics-by-rajwant-singh-sir-964222",
-    title: "Physics By Rajwant Singh Sir",
-    _rsc: "tSlHRxEOc-4FQMD-"
-  },
-  notes: {
-    tag: TAG,
-    contentType: "notes",
-    page: "1",
-    limit: "1000"
-  },
-  lectures: {
-    skip: "0",
-    limit: "100",
-    contentType: "LECTURES",
-    tagId: TAG
-  },
-  live: {
-    batchId: BATCH
-  },
-  video: {
-    bid: BATCH,
-    batchId: BATCH,
-    sid: SUBJECT,
-    subjectId: SUBJECT,
-    urlType: "penpencilvdo"
-  },
-  lectureDetails: {
-    batch_id: BATCH,
-    subject_id: SUBJECT
-  }
-};
-
-// Only allow known query parameters.
-// This prevents the proxy from becoming an unrestricted URL proxy.
-const PARAMS = {
+const ALLOWED_PARAMS = {
   batches: ["page", "limit", "search", "filter"],
+  details: [],
   subjects: ["batch_id", "name", "_rsc"],
   chapters: [
-    "batch_id", "subject_id", "subject_slug",
-    "title", "_rsc"
+    "batch_id", "subject_id",
+    "subject_slug", "title", "_rsc"
   ],
   notes: ["tag", "contentType", "page", "limit"],
   lectures: ["skip", "limit", "contentType", "tagId"],
   live: ["batchId"],
-  video: [
-    "bid", "batchId", "sid", "subjectId",
-    "lectureId", "childId", "vid", "videoId",
-    "scheduleId", "tid", "topicId", "title",
-    "poster", "urlType"
-  ],
   lectureDetails: [
     "batch_id", "subject_id", "Id", "topic_id"
   ]
 };
 
-function getValue(value) {
-  return Array.isArray(value) ? value[0] : value;
+function getParam(query, ...names) {
+  for (const name of names) {
+    const value = query[name];
+    if (value !== undefined) {
+      return Array.isArray(value) ? value[0] : value;
+    }
+  }
+  return undefined;
+}
+
+function buildPath(action, query) {
+  let path = ROUTES[action];
+
+  if (action === "details") {
+    const batchId = getParam(query, "batch_id", "batchId");
+    if (!batchId) throw new Error("batch_id is required");
+    path = path.replace("{batch_id}", encodeURIComponent(batchId));
+  }
+
+  if (action === "notes" || action === "lectures") {
+    const batchId = getParam(query, "batch_id", "batchId");
+    const subjectId = getParam(query, "subject_id", "subjectId");
+
+    if (!batchId || !subjectId) {
+      throw new Error("batch_id and subject_id are required");
+    }
+
+    path = path
+      .replace("{batch_id}", encodeURIComponent(batchId))
+      .replace("{subject_id}", encodeURIComponent(subjectId));
+  }
+
+  if (action === "live") {
+    const batchId = getParam(query, "batch_id", "batchId");
+    if (!batchId) throw new Error("batch_id is required");
+    path = path.replace("{batch_id}", encodeURIComponent(batchId));
+  }
+
+  return path;
 }
 
 export default async function handler(req, res) {
   if (req.method !== "GET") {
     return res.status(405).json({
       success: false,
-      message: "GET method only"
+      error: "GET method only"
     });
   }
 
-  const type = String(getValue(req.query.type) || "")
-    .toLowerCase();
-
-  if (!ALLOWED[type]) {
-    return res.status(400).json({
+  // Protect the proxy from public use.
+  const proxyKey = process.env.PROXY_KEY;
+  if (!proxyKey || req.headers["x-proxy-key"] !== proxyKey) {
+    return res.status(401).json({
       success: false,
-      message: "Invalid type",
-      available: Object.keys(ALLOWED)
+      error: "Unauthorized"
     });
   }
 
@@ -116,26 +92,40 @@ export default async function handler(req, res) {
   if (!sid || !deviceId) {
     return res.status(500).json({
       success: false,
-      message: "Missing environment variables"
+      error: "OMX_SID or DEVICE_ID is missing"
     });
   }
 
-  const params = new URLSearchParams(
-    DEFAULTS[type] || {}
-  );
+  const action = String(
+    getParam(req.query, "action", "type") || ""
+  ).toLowerCase();
 
-  for (const key of PARAMS[type]) {
-    const value = getValue(req.query[key]);
-
-    if (value !== undefined) {
-      params.set(key, String(value));
-    }
+  if (!ROUTES[action]) {
+    return res.status(400).json({
+      success: false,
+      error: "Unknown API endpoint",
+      available: Object.keys(ROUTES)
+    });
   }
 
-  const url = new URL(ALLOWED[type], BASE);
-  url.search = params.toString();
-
   try {
+    const path = buildPath(action, req.query);
+    const url = new URL(path, BASE);
+
+    // Forward only approved parameters.
+    for (const key of ALLOWED_PARAMS[action]) {
+      const value = getParam(req.query, key);
+      if (value !== undefined) {
+        url.searchParams.set(key, String(value));
+      }
+    }
+
+    // For the live endpoint, batchId is part of its query.
+    if (action === "live") {
+      const batchId = getParam(req.query, "batch_id", "batchId");
+      url.searchParams.set("batchId", String(batchId));
+    }
+
     const response = await fetch(url.toString(), {
       method: "GET",
       headers: {
@@ -149,23 +139,21 @@ export default async function handler(req, res) {
       }
     });
 
-    const contentType =
-      response.headers.get("content-type") ||
-      "application/json";
-
     const body = await response.text();
 
-    res.setHeader("Content-Type", contentType);
+    res.setHeader(
+      "Content-Type",
+      response.headers.get("content-type") ||
+        "application/json"
+    );
     res.setHeader("Cache-Control", "no-store");
 
     return res.status(response.status).send(body);
 
   } catch (error) {
-    return res.status(502).json({
+    return res.status(400).json({
       success: false,
-      message: "Upstream request failed",
       error: error.message
     });
   }
 }
-  
