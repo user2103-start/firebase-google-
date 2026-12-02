@@ -14,7 +14,7 @@ module.exports = async (req, res) => {
   if (req.method !== "GET") {
     return res.status(405).json({
       success: false,
-      message: "GET only"
+      message: "GET method only"
     });
   }
 
@@ -29,11 +29,6 @@ module.exports = async (req, res) => {
     tag = ""
   } = req.query;
 
-  // Required IDs
-  const batch = batchId;
-  const subject = subjectId;
-  const schedule = scheduleId;
-
   let url;
 
   switch (action) {
@@ -42,71 +37,71 @@ module.exports = async (req, res) => {
       break;
 
     case "details":
-      if (!batch) {
+      if (!batchId) {
         return res.status(400).json({
           error: "batchId required"
         });
       }
 
-      url = `${BASE}/v3/batches/${batch}/details`;
+      url = `${BASE}/v3/batches/${encodeURIComponent(batchId)}/details`;
       break;
 
     case "subject":
-      if (!batch || !subjectSlug) {
+      if (!batchId || !subjectSlug) {
         return res.status(400).json({
           error: "batchId and subjectSlug required"
         });
       }
 
       url =
-        `${BASE}/v2/batches/${batch}` +
-        `/subject/${subjectSlug}/topics` +
+        `${BASE}/v2/batches/${encodeURIComponent(batchId)}` +
+        `/subject/${encodeURIComponent(subjectSlug)}/topics` +
         `?page=${encodeURIComponent(page)}`;
       break;
 
     case "topic":
-      if (!batch || !subjectSlug) {
+      if (!batchId || !subjectSlug) {
         return res.status(400).json({
           error: "batchId and subjectSlug required"
         });
       }
 
       url =
-        `${BASE}/v2/batches/${batch}` +
-        `/subject/${subjectSlug}/contents` +
+        `${BASE}/v2/batches/${encodeURIComponent(batchId)}` +
+        `/subject/${encodeURIComponent(subjectSlug)}/contents` +
         `?page=${encodeURIComponent(page)}` +
         `&contentType=${encodeURIComponent(contentType)}` +
         `&tag=${encodeURIComponent(tag)}`;
       break;
 
     case "video-details":
-      if (!batch || !subject || !schedule) {
+      if (!batchId || !subjectId || !scheduleId) {
         return res.status(400).json({
           error: "batchId, subjectId and scheduleId required"
         });
       }
 
       url =
-        `${BASE}/v1/batches/${batch}` +
-        `/subject/${subject}` +
-        `/schedule/${schedule}/schedule-details`;
+        `${BASE}/v1/batches/${encodeURIComponent(batchId)}` +
+        `/subject/${encodeURIComponent(subjectId)}` +
+        `/schedule/${encodeURIComponent(scheduleId)}/schedule-details`;
       break;
 
     case "slides":
-      if (!batch || !subject || !schedule) {
+      if (!batchId || !subjectId || !scheduleId) {
         return res.status(400).json({
           error: "batchId, subjectId and scheduleId required"
         });
       }
 
       url =
-        `${BASE}/v1/batches/${batch}` +
-        `/subject/${subject}` +
-        `/schedule/${schedule}/slides`;
+        `${BASE}/v1/batches/${encodeURIComponent(batchId)}` +
+        `/subject/${encodeURIComponent(subjectId)}` +
+        `/schedule/${encodeURIComponent(scheduleId)}/slides`;
       break;
 
     case "video":
-      if (!batch || !subject || !schedule) {
+      if (!batchId || !subjectId || !scheduleId) {
         return res.status(400).json({
           error: "batchId, subjectId and scheduleId required"
         });
@@ -114,15 +109,16 @@ module.exports = async (req, res) => {
 
       url =
         `${VIDEO_HOST}/master.m3u8` +
-        `?b=${encodeURIComponent(batch)}` +
-        `&s=${encodeURIComponent(subject)}` +
-        `&l=${encodeURIComponent(schedule)}`;
+        `?b=${encodeURIComponent(batchId)}` +
+        `&s=${encodeURIComponent(subjectId)}` +
+        `&l=${encodeURIComponent(scheduleId)}`;
       break;
 
     default:
       return res.status(400).json({
-        error: "Invalid action",
-        actions: [
+        success: false,
+        message: "Invalid action",
+        available: [
           "batch",
           "details",
           "subject",
@@ -136,6 +132,8 @@ module.exports = async (req, res) => {
 
   try {
     const response = await fetch(url, {
+      method: "GET",
+      redirect: "follow",
       headers: {
         Accept: "application/json, */*",
         "User-Agent": "Mozilla/5.0"
@@ -143,11 +141,32 @@ module.exports = async (req, res) => {
     });
 
     const data = await response.text();
+    const contentType =
+      response.headers.get("content-type") || "";
 
+    // Diagnostic information in response headers
+    res.setHeader("X-Upstream-Status", String(response.status));
+    res.setHeader("X-Upstream-Type", contentType);
+
+    // Detect HTML security/block pages
+    if (
+      contentType.includes("text/html") ||
+      data.includes("Sorry, you have been blocked")
+    ) {
+      return res.status(502).json({
+        success: false,
+        message: "Upstream returned an HTML security page",
+        upstreamStatus: response.status,
+        upstreamUrl: response.url,
+        upstreamContentType: contentType,
+        preview: data.slice(0, 250)
+      });
+    }
+
+    // Forward the original upstream response
     res.setHeader(
       "Content-Type",
-      response.headers.get("content-type") ||
-        "application/json"
+      contentType || "application/json"
     );
 
     res.setHeader("Cache-Control", "public, max-age=60");
@@ -157,6 +176,7 @@ module.exports = async (req, res) => {
   } catch (error) {
     return res.status(502).json({
       success: false,
+      message: "Proxy fetch failed",
       error: error.message
     });
   }
