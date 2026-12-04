@@ -29,7 +29,7 @@ export default async function handler(req, res) {
   const qs = sp.toString();
   const url = ROUTES[type]() + (qs ? '?' + qs : '');
 
-  let ref = type === 'live' ? 'none' : 'https://studybeepro.site/';
+  let ref = type === 'live' ? 'none' : 'https://nt.studybeepro.site/';
   if (refOverride) ref = refOverride;
 
   try {
