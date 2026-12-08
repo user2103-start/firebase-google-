@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Study Squad</title>
+<style>
+:root{--bg:#0f1115;--card:#181b22;--bd:#2a2f3a;--tx:#e8eaf0;--mu:#8b93a7;--ac:#6c8cff;--ok:#3ecf8e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--bd);padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;color:var(--ac);cursor:pointer}
+nav{display:flex;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--mu)}
+nav a{color:var(--ac);cursor:pointer}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+input,select,button{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px 12px;font:inherit}
+button{cursor:pointer}button:hover{border-color:var(--ac)}
+button.p{background:var(--ac);border-color:var(--ac);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;overflow:hidden;cursor:pointer}
+.card:hover{border-color:var(--ac)}
+.card img{width:100%;aspect-ratio:16/9;object-fit:cover;background:#222;display:block}
+.card div{padding:10px}
+.card b{display:block;font-size:14px}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;background:#252b38;color:var(--mu);margin:4px 4px 0 0}
+.tag.free{background:#12362a;color:var(--ok)}
+.row{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;align-items:center;cursor:pointer}
+.row:hover{border-color:var(--ac)}
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.tabs button.on{background:var(--ac);border-color:var(--ac)}
+video{width:100%;max-height:70vh;background:#000;border-radius:12px}
+.mu{color:var(--mu);font-size:13px}
+.err{background:#3a1a1a;border:1px solid #6b2a2a;padding:10px;border-radius:8px;margin:10px 0}
+pre{background:#0a0c10;border:1px solid var(--bd);border-radius:8px;padding:10px;overflow:auto;max-height:300px;font-size:12px}
+.pg{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:16px}
+</style>
+</head>
+<body>
+<header>
+  <h1 onclick="go(home)">📚 Study Squad</h1>
+  <nav id="crumbs"></nav>
+  <label class="mu" style="margin-left:auto"><input type="checkbox" id="dbg"> debug JSON</label>
+</header>
+<main id="app"></main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
+<script>
+// ===== Config =====
+// Same Vercel project me host karo to BASE = '/api/proxy' rakh do (CORS issue nahi aayega)
+const BASE = 'https://thestudysquad.vercel.app/api/proxy';
+
+// ===== Helpers =====
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const S = { batch: null, subject: null, tag: null, trail: [] };
+
+async function api(op, params = {}) {
+  const u = new URL(BASE, location.href);
+  u.searchParams.set('op', op);
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') u.searchParams.set(k, v);
+  const r = await fetch(u);
+  const t = await r.text();
+  let d; try { d = JSON.parse(t); } catch { d = { raw: t }; }
+  if (!r.ok) throw new Error(`${r.status}: ${(d.error || d.message || t).toString().slice(0, 200)}`);
+  window.__last = d;
+  return d;
+}
+// response shape flexible: kisi bhi array ko dhundh leta hai
+function list(d) {
+  if (Array.isArray(d)) return d;
+  if (!d || typeof d !== 'object') return [];
+  for (const k of ['items','data','batches','subjects','tags','lectures','dpps','results','list','topics','classes','announcements'])
+    if (d[k] !== undefined) { const r = list(d[k]); if (r.length || Array.isArray(d[k])) return r; }
+  const a = Object.values(d).find(Array.isArray);
+  return a || [];
+}
+const idOf = x => x?._id || x?.id || x?.batchId || x?.subjectId || x?.tagId || x?.slug;
+const nameOf = x => x?.name || x?.title || x?.topic || x?.subject || x?.slug || x?.description || idOf(x) || '—';
+const PH = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="100%" height="100%" fill="#222a3a"/><text x="50%" y="52%" fill="#6c8cff" font-size="42" text-anchor="middle">📚</text></svg>');
+function imgOf(x) {
+  const pick = p => {
+    if (!p) return '';
+    if (typeof p === 'string') return p.startsWith('//') ? 'https:' + p : p;
+    if (p.baseUrl) return p.baseUrl + (p.key || '');
+    return p.url || p.src || '';
+  };
+  for (const k of ['previewImage','image','thumbnail','thumb','cover','banner','imageUrl','logo','poster']) { const r = pick(x?.[k]); if (r) return r; }
+  return pick(x?.videoDetails?.image);
+}
+function findUrl(o) {
+  if (typeof o === 'string') return /^https?:\/\/\S+/.test(o) && /(m3u8|mp4|mpd|webm)/i.test(o) ? o : null;
+  if (o && typeof o === 'object') {
+    for (const k of ['url','streamUrl','hls','src','videoUrl','playbackUrl']) if (typeof o[k] === 'string' && o[k].startsWith('http')) return o[k];
+    for (const v of Object.values(o)) { const r = findUrl(v); if (r) return r; }
+  }
+  return null;
+}
+function dbg(d) { return $('#dbg').checked ? `<details open><summary class="mu">raw JSON</summary><pre>${esc(JSON.stringify(d, null, 2).slice(0, 6000))}</pre></details>` : ''; }
+function loading() { app.innerHTML = '<p class="mu">Loading…</p>'; }
+function fail(e) { app.innerHTML = `<div class="err">⚠️ ${esc(e.message)}</div>`; }
+function crumbs() {
+  const c = [['Home', home]];
+  if (S.batch) c.push([nameOf(S.batch), () => openBatch(S.batch)]);
+  if (S.subject) c.push([nameOf(S.subject), () => openSubject(S.subject)]);
+  $('#crumbs').innerHTML = c.map((x, i) => `<a data-i="${i}">${esc(x[0])}</a>`).join(' › ');
+  $('#crumbs').querySelectorAll('a').forEach(a => a.onclick = () => c[a.dataset.i][1]());
+}
+function go(fn) { S.batch = S.subject = S.tag = null; fn(); }
+window.go = go;
+
+// ===== Views =====
+let BQ = { page: 1, limit: 24, q: '', exam: '', cls: '', free: false };
+
+async function home() {
+  crumbs();
+  app.innerHTML = `
+  <div class="bar">
+    <input id="q" placeholder="Search batch (e.g. arjuna)" value="${esc(BQ.q)}" style="flex:1;min-width:180px">
+    <select id="exam"><option value="">All exams</option><option>IIT-JEE</option><option>NEET</option><option>Boards</option><option>Foundation</option></select>
+    <select id="cls"><option value="">All classes</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>Dropper</option></select>
+    <label class="mu" style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="free"> Free</label>
+    <button class="p" id="go">Search</button>
+  </div>
+  <div id="bl"><p class="mu">Loading…</p></div>`;
+  $('#exam').value = BQ.exam; $('#cls').value = BQ.cls; $('#free').checked = BQ.free;
+  $('#go').onclick = () => { BQ = { ...BQ, page: 1, q: $('#q').value, exam: $('#exam').value, cls: $('#cls').value, free: $('#free').checked }; loadBatches(); };
+  $('#q').onkeydown = e => e.key === 'Enter' && $('#go').click();
+  loadBatches();
+}
+async function loadBatches() {
+  const box = $('#bl'); box.innerHTML = '<p class="mu">Loading…</p>';
+  try {
+    const d = await api('batches', { page: BQ.page, limit: BQ.free ? 100 : BQ.limit, q: BQ.q, exam: BQ.exam, cls: BQ.cls });
+    let items = list(d);
+    if (BQ.free) items = items.filter(b => b.amount === 0);
+    box.innerHTML = dbg(d) + (items.length ? `<div class="grid">${items.map((b, i) => `
+      <div class="card" data-i="${i}"><img loading="lazy" referrerpolicy="no-referrer" src="${esc(imgOf(b) || PH)}" onerror="this.onerror=null;this.src=PH" alt="">
+      <div><b>${esc(nameOf(b))}</b>
+      ${b.amount === 0 ? '<span class="tag free">FREE</span>' : (b.amount != null ? `<span class="tag">₹${esc(b.amount)}</span>` : '')}
+      ${b.exam ? `<span class="tag">${esc(b.exam)}</span>` : ''}${b.class ? `<span class="tag">Class ${esc(b.class)}</span>` : ''}
+      </div></div>`).join('')}</div>
+      <div class="pg"><button id="pv" ${BQ.page <= 1 ? 'disabled' : ''}>← Prev</button><span class="mu">Page ${BQ.page}</span><button id="nx">Next →</button></div>`
+      : '<p class="mu">Koi batch nahi mila.</p>');
+    box.querySelectorAll('.card').forEach(c => c.onclick = () => { S.batch = items[c.dataset.i]; openBatch(S.batch); });
+    $('#pv') && ($('#pv').onclick = () => { BQ.page--; loadBatches(); });
+    $('#nx') && ($('#nx').onclick = () => { BQ.page++; loadBatches(); });
+  } catch (e) { box.innerHTML = `<div class="err">⚠️ ${esc(e.message)}</div>`; }
+}
+
+async function openBatch(b, tab = 'subjects') {
+  S.batch = b; S.subject = S.tag = null; crumbs();
+  const id = idOf(b);
+  app.innerHTML = `<h2 style="margin-top:0">${esc(nameOf(b))}</h2>
+  <div class="tabs">${['subjects','today','announcements','info'].map(t => `<button data-t="${t}" class="${t === tab ? 'on' : ''}">${{subjects:'📖 Subjects',today:'🔴 Today',announcements:'📢 Announcements',info:'ℹ️ Info'}[t]}</button>`).join('')}</div>
+  <div id="tb"><p class="mu">Loading…</p></div>`;
+  app.querySelectorAll('.tabs button').forEach(x => x.onclick = () => openBatch(b, x.dataset.t));
+  const tb = $('#tb');
+  try {
+    if (tab === 'subjects') {
+      const d = await api('subjects', { id }); const L = list(d);
+      tb.innerHTML = dbg(d) + (L.map((s, i) => `<div class="row" data-i="${i}"><b>${esc(nameOf(s))}</b><span class="mu">→</span></div>`).join('') || '<p class="mu">No subjects</p>');
+      tb.querySelectorAll('.row').forEach(r => r.onclick = () => openSubject(L[r.dataset.i]));
+    } else if (tab === 'today' || tab === 'announcements') {
+      const d = await api(tab, { batchId: id }); const L = list(d);
+      tb.innerHTML = dbg(d) + (L.map(x => `<div class="row"><div><b>${esc(nameOf(x))}</b><div class="mu">${esc(x.startTime || x.date || x.createdAt || '')}</div></div></div>`).join('') || '<p class="mu">Kuch nahi hai abhi.</p>');
+    } else {
+      const d = await api('batch', { id });
+      tb.innerHTML = `<pre>${esc(JSON.stringify(d, null, 2).slice(0, 8000))}</pre>`;
+    }
+  } catch (e) { tb.innerHTML = `<div class="err">⚠️ ${esc(e.message)}</div>`; }
+}
+
+async function openSubject(s, tab = 'lectures', tag = null) {
+  S.subject = s; S.tag = tag; crumbs();
+  const bid = idOf(S.batch), sid = idOf(s);
+  app.innerHTML = `<h2 style="margin-top:0">${esc(nameOf(s))}</h2>
+  <div class="tabs"><button data-t="lectures" class="${tab === 'lectures' ? 'on' : ''}">🎥 Lectures</button><button data-t="dpps" class="${tab === 'dpps' ? 'on' : ''}">📝 DPPs</button></div>
+  <div id="tg"></div><div id="tb"><p class="mu">Loading…</p></div>`;
+  app.querySelectorAll('.tabs button').forEach(x => x.onclick = () => openSubject(s, x.dataset.t, tag));
+  const tb = $('#tb');
+  try {
+    if (tab === 'lectures') {
+      api('tags', { batchId: bid, subjectId: sid }).then(d => {
+        const T = list(d); if (!T.length) return;
+        $('#tg').innerHTML = `<div class="bar"><select id="tsel"><option value="">All chapters</option>${T.map((t, i) => `<option value="${i}" ${tag && idOf(tag) === idOf(t) ? 'selected' : ''}>${esc(nameOf(t))}</option>`).join('')}</select></div>`;
+        $('#tsel').onchange = e => openSubject(s, 'lectures', e.target.value === '' ? null : T[e.target.value]);
+      }).catch(() => {});
+      const p = { batchId: bid, subjectId: sid, limit: 50 };
+      if (tag) { p.tagId = idOf(tag); p.tag = tag.slug || ''; }
+      const d = await api('lectures', p); const L = list(d);
+      tb.innerHTML = dbg(d) + (L.map((l, i) => `<div class="row" data-i="${i}"><div><b>${esc(nameOf(l))}</b><div class="mu">${esc(l.videoDetails?.duration || l.duration || '')} ${esc(l.date || l.startTime || '')}</div></div><span>▶</span></div>`).join('') || '<p class="mu">No lectures</p>');
+      tb.querySelectorAll('.row').forEach(r => r.onclick = () => play(L[r.dataset.i], tag));
+    } else {
+      const d = await api('dpps', { batchId: bid, subjectId: sid, page: 1, limit: 20 }); const L = list(d);
+      tb.innerHTML = dbg(d) + (L.map(x => {
+        const pdf = x.url || x.pdfUrl || x.attachment?.baseUrl && (x.attachment.baseUrl + x.attachment.key) || '';
+        return `<div class="row"><b>${esc(nameOf(x))}</b>${pdf ? `<a href="${BASE}?op=pdf&t=${encodeURIComponent(pdf)}" target="_blank" style="color:var(--ac)">PDF ↗</a>` : ''}</div>`;
+      }).join('') || '<p class="mu">No DPPs</p>');
+    }
+  } catch (e) { tb.innerHTML = `<div class="err">⚠️ ${esc(e.message)}</div>`; }
+}
+
+let hls;
+async function play(l, tag) {
+  const tb = $('#tb'); const keep = tb.innerHTML;
+  tb.innerHTML = `<button id="back">← Back</button><h3>${esc(nameOf(l))}</h3><div id="pl"><p class="mu">Stream URL la raha hu…</p></div>`;
+  $('#back').onclick = () => { hls && hls.destroy(); tb.innerHTML = keep; tb.querySelectorAll('.row').forEach((r, i) => r.onclick = () => play(window.__L?.[i] || l, tag)); openSubject(S.subject, 'lectures', tag); };
+  try {
+    const idv = x => (x && typeof x === 'object') ? x._id || x.id : x;
+    const vids = [...new Set([l.videoDetails?._id, l._id, l.videoId, l.id].filter(Boolean))];
+    const tids = [...new Set([l.topicId, l.tagId, l.chapterId, idv(l.topic), idv(l.tags?.[0]), tag && idOf(tag), l._id].filter(Boolean))];
+    let d, url, lastErr;
+    outer: for (const v of vids) for (const t of tids) {
+      try {
+        d = await api('stream', { videoId: v, topicId: t, batchId: idOf(S.batch), subjectId: idOf(S.subject) });
+        url = findUrl(d); if (url) break outer;
+      } catch (e) { lastErr = e; }
+    }
+    if (!url && lastErr && !d) throw lastErr;
+    if (!url) url = findUrl(l);
+    if (!url) { $('#pl').innerHTML = `<div class="err">Stream URL nahi mila</div><p class="mu">Last response:</p><pre>${esc(JSON.stringify(d, null, 2).slice(0, 2000))}</pre><p class="mu">Lecture object:</p><pre>${esc(JSON.stringify(l, null, 2).slice(0, 3000))}</pre>`; return; }
+    $('#pl').innerHTML = `<video id="v" controls autoplay playsinline></video><p class="mu" style="word-break:break-all">${esc(url)}</p>${dbg(d)}`;
+    const v = $('#v');
+    if (/\.m3u8/i.test(url) && window.Hls && Hls.isSupported()) { hls = new Hls(); hls.loadSource(url); hls.attachMedia(v); }
+    else v.src = url;
+  } catch (e) { $('#pl').innerHTML = `<div class="err">⚠️ ${esc(e.message)}</div>`; }
+}
+
+home();
+</script>
+</body>
+</html>
