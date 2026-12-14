@@ -204,7 +204,7 @@ module.exports = async (req, res) => {
         });
 
         url =
-          `http://platform.studyparcham.in/api/missionjeet/live?${params}`;
+          `http://platform.studyparcham.site/api/missionjeet/live?${params}`;
 
         break;
       }
