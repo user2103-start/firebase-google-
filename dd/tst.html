@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>doomday - 1080 Preview</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #0d0f14;
+      color: #e8ecf3;
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 20px;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: #161a22;
+      border: 1px solid #262c3a;
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+    }
+    video {
+      width: 100%;
+      max-height: 62vh;
+      border-radius: 10px;
+      background: #000;
+      display: block;
+    }
+    .toolbar, .clip-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 12px;
+    }
+    .group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, select, input {
+      background: #222836;
+      color: #e8ecf3;
+      border: 1px solid #333b4f;
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 13px;
+    }
+    button { cursor: pointer; }
+    button:hover, select:hover { background: #2c3446; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    input[type="number"] { width: 82px; }
+    .status { font-size: 13px; color: #9aa5b8; margin-top: 10px; line-height: 1.4; }
+    .err { color: #ff7b7b; }
+    .ok { color: #7ce0a5; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+    }
+    .item {
+      background: #161a22;
+      border: 1px solid #262c3a;
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+    .item:hover { border-color: #5b7cfa; transform: translateY(-2px); }
+    .item.active { border-color: #7ce0a5; box-shadow: 0 0 0 1px #7ce0a5; }
+    .thumb {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: linear-gradient(135deg, #1b2232, #0d1017);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #c8d2e3;
+      font-size: 12px;
+      overflow: hidden;
+      gap: 4px;
+    }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .meta { padding: 10px; }
+    .title { font-weight: 600; font-size: 14px; }
+    .sub { font-size: 12px; color: #9aa5b8; margin-top: 3px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <!-- crossOrigin intentionally omitted so non-CORS servers can still play -->
+      <video id="player" controls autoplay playsinline preload="metadata"></video>
+
+      <div class="toolbar">
+        <div class="group">
+          <button id="loadBlobBtn" type="button">Load in RAM (Fix Seek)</button>
+          <button id="reloadStreamBtn" type="button">Direct Stream</button>
+          <button id="snapBtn" type="button">Capture Thumb (CORS)</button>
+          <button id="fsBtn" type="button">Fullscreen</button>
+        </div>
+        <div class="group">
+          <label for="speed" style="font-size:13px;color:#9aa5b8;">Speed:</label>
+          <select id="speed">
+            <option value="0.5">0.5x</option>
+            <option value="1" selected>1x</option>
+            <option value="1.25">1.25x</option>
+            <option value="1.5">1.5x</option>
+            <option value="2">2x</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="clip-bar">
+        <div class="group">
+          <span style="font-size:13px;color:#9aa5b8;">Clip Preview (sec):</span>
+          <input id="clipStart" type="number" min="0" value="5" />
+          <span style="font-size:13px;color:#9aa5b8;">to</span>
+          <input id="clipEnd" type="number" min="1" value="15" />
+          <button id="playClipBtn" type="button">Play Clip</button>
+          <button id="stopClipBtn" type="button">Stop Clip</button>
+        </div>
+      </div>
+
+      <div id="status" class="status">Ready.</div>
+    </div>
+
+    <div id="grid" class="grid"></div>
+  </div>
+
+  <script>
+    const VIDEOS = [
+      { id: 1, name: "doomday", quality: "1080", url: "https://fsb58-dd047854e00a.herokuapp.com/93292?hash=AgADZh" },
+      { id: 2, name: "doomday", quality: "1080", url: "https://fsb58-dd047854e00a.herokuapp.com/93294?hash=AgADvS" },
+      { id: 3, name: "doomday", quality: "1080", url: "https://fsb58-dd047854e00a.herokuapp.com/93302?hash=AgADdi" },
+      { id: 4, name: "doomday", quality: "1080", url: "https://fsb58-dd047854e00a.herokuapp.com/93304?hash=AgADAi" },
+      { id: 5, name: "doomday", quality: "1080", url: "https://fd8ed279bed1b1612c67c3e5c0ba29b1.r2.cloudflarestorage.com/filenext/hls/a95aef61fccaeb958f281ca947e1a991/556p.mp4?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=06b401782c95de2bec38b6d63cd60ad0%2F20261218%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261218T042002Z&X-Amz-Expires=21600&X-Amz-SignedHeaders=host&response-content-disposition=attachment%3B%20filename%3D%22Avengers.Doomsday.2026.720p.HEVC.HDTS.H.265%20%28556p%29.mp4%22%3B%20filename%2A%3DUTF-8%27%27Avengers.Doomsday.2026.720p.HEVC.HDTS.H.265%2520%2528556p%2529.mp4&response-content-type=video%2Fmp4&X-Amz-Signature=200798b053dfc9ae9e26815bc97236042fefddd54030876b4b8e59b64abc3976" }
+    ];
+
+    const player = document.getElementById("player");
+    const grid = document.getElementById("grid");
+    const statusEl = document.getElementById("status");
+    const loadBlobBtn = document.getElementById("loadBlobBtn");
+    const reloadStreamBtn = document.getElementById("reloadStreamBtn");
+    const snapBtn = document.getElementById("snapBtn");
+    const fsBtn = document.getElementById("fsBtn");
+    const speedSel = document.getElementById("speed");
+    const clipStart = document.getElementById("clipStart");
+    const clipEnd = document.getElementById("clipEnd");
+    const playClipBtn = document.getElementById("playClipBtn");
+    const stopClipBtn = document.getElementById("stopClipBtn");
+
+    const thumbs = new Map();
+    let activeIndex = 0;
+    let currentBlobUrl = null;
+    let clipTimer = null;
+
+    function setStatus(msg, cls = "") {
+      statusEl.className = `status ${cls}`.trim();
+      statusEl.innerHTML = msg;
+    }
+
+    function renderGrid() {
+      grid.innerHTML = "";
+      VIDEOS.forEach((v, idx) => {
+        const card = document.createElement("div");
+        card.className = `item ${idx === activeIndex ? "active" : ""}`;
+        const thumbSrc = thumbs.get(v.id);
+        card.innerHTML = `
+          <div class="thumb">
+            ${thumbSrc
+              ? `<img src="${thumbSrc}" alt="${v.name} ${v.quality}" />`
+              : `<strong>${v.name} #${v.id}</strong><span>${v.quality}p Poster</span>`}
+          </div>
+          <div class="meta">
+            <div class="title">${v.name} #${v.id}</div>
+            <div class="sub">Quality: ${v.quality}</div>
+          </div>
+        `;
+        card.addEventListener("click", () => selectVideo(idx));
+        grid.appendChild(card);
+      });
+    }
+
+    function revokeBlob() {
+      if (currentBlobUrl) {
+        URL.revokeObjectURL(currentBlobUrl);
+        currentBlobUrl = null;
+      }
+    }
+
+    function clearClipLoop() {
+      if (clipTimer) {
+        clearInterval(clipTimer);
+        clipTimer = null;
+      }
+    }
+
+    function selectVideo(idx) {
+      activeIndex = idx;
+      clearClipLoop();
+      revokeBlob();
+      const item = VIDEOS[idx];
+      player.removeAttribute("crossorigin");
+      player.src = item.url;
+      player.load();
+      player.play().catch(() => {});
+      renderGrid();
+      setStatus(`Direct stream: <b>${item.name} #${item.id}</b> (${item.quality}).`);
+    }
+
+    snapBtn.addEventListener("click", () => {
+      const item = VIDEOS[activeIndex];
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 640;
+        canvas.height = 360;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(player, 0, 0, canvas.width, canvas.height);
+        thumbs.set(item.id, canvas.toDataURL("image/jpeg", 0.82));
+        renderGrid();
+        setStatus(`Thumbnail captured for <b>${item.name} #${item.id}</b>.`, "ok");
+      } catch {
+        setStatus(`CORS blocked canvas capture for <b>${item.name} #${item.id}</b>. Server-side ffmpeg hi chahiye.`, "err");
+      }
+    });
+
+    playClipBtn.addEventListener("click", () => {
+      const start = Math.max(0, Number(clipStart.value) || 0);
+      const end = Math.max(start + 1, Number(clipEnd.value) || start + 5);
+      clearClipLoop();
+      player.currentTime = start;
+      player.play().catch(() => {});
+      clipTimer = setInterval(() => {
+        if (player.currentTime >= end) player.currentTime = start;
+      }, 200);
+      setStatus(`Clip loop: <b>${start}s–${end}s</b>.`);
+    });
+
+    stopClipBtn.addEventListener("click", () => {
+      clearClipLoop();
+      setStatus("Clip loop stopped.");
+    });
+
+    speedSel.addEventListener("change", () => {
+      player.playbackRate = Number(speedSel.value);
+    });
+
+    fsBtn.addEventListener("click", async () => {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await player.requestFullscreen();
+    });
+
+    reloadStreamBtn.addEventListener("click", () => selectVideo(activeIndex));
+
+    loadBlobBtn.addEventListener("click", async () => {
+      const item = VIDEOS[activeIndex];
+      loadBlobBtn.disabled = true;
+      setStatus(`Fetching <b>${item.name} #${item.id}</b> into RAM...`);
+      try {
+        const res = await fetch(item.url, { mode: "cors" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        revokeBlob();
+        currentBlobUrl = URL.createObjectURL(blob);
+        player.src = currentBlobUrl;
+        player.load();
+        player.play().catch(() => {});
+        setStatus(`RAM Blob loaded (${(blob.size / (1024 * 1024)).toFixed(1)} MB).`, "ok");
+      } catch (err) {
+        setStatus(`RAM load failed (${err.message}). CORS/auth block hai.`, "err");
+      } finally {
+        loadBlobBtn.disabled = false;
+      }
+    });
+
+    player.addEventListener("error", () => {
+      const item = VIDEOS[activeIndex];
+      const code = player.error?.code;
+      setStatus(`Playback error (code ${code ?? "?"}) on <b>${item.name} #${item.id}</b> — link expired, hotlink/auth blocked, ya codec unsupported.`, "err");
+    });
+
+    renderGrid();
+    selectVideo(0);
+  </script>
+</body>
+</html>
